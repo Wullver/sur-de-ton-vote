@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sûr de ton vote ?</title>
+<meta name="description" content="Appli privée, accessible avec un code.">
+<!-- Pas dans les moteurs de recherche, et refus de la fouille de textes et de données (entraînement d'IA compris). Voir LICENCE.md -->
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai">
+<meta name="tdm-reservation" content="1">
+<meta name="theme-color" content="#E4E7EA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16191E" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Sûr de toi ?">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  :root { --fond: #F6F3FF; --papier: #FFFFFF; --encre: #1C2028; --encre-douce: #535A66; --erreur: #A3500A; --focus: #1E5AA0; }
+  @media (prefers-color-scheme: dark) { :root { --fond: #1E1F28; --papier: #20252C; --encre: #ECEFF3; --encre-douce: #A9B0BA; --erreur: #F2AC66; --focus: #8DB8EE; } }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; min-height: 100vh; background: var(--fond); color: var(--encre); font-family: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 1.0625rem; line-height: 1.5; }
+  .page { width: 100%; max-width: 40rem; margin: 0 auto; padding: 0 16px; }
+  .entete { padding-top: 18px; padding-bottom: 10px; font-weight: 700; display: flex; align-items: center; gap: 9px; }
+  .entete::before { content: ""; width: 20px; height: 15px; border: 1.5px solid var(--encre); border-radius: 3px; background: linear-gradient(90deg, #FF8A73 0 33.3%, #FFC94D 33.3% 66.6%, #5CB8FF 66.6%); }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+  .porte { max-width: 26rem; margin: 14vh auto 48px; }
+  .porte h1 { font-size: clamp(1.9rem, 7vw, 2.4rem); line-height: 1.1; margin: 0 0 12px; letter-spacing: -.01em; }
+  .porte p { margin: 0; }
+  .porte label { display: block; margin: 28px 0 6px; font-weight: 700; }
+  .porte input { width: 100%; min-height: 52px; padding: 0 14px; font: inherit; font-size: 1.125rem; color: var(--encre); background: var(--papier); border: 1.5px solid var(--encre); border-radius: 6px; }
+  .porte .aide { margin-top: 8px; color: var(--encre-douce); font-size: .9375rem; }
+  .porte .message { min-height: 1.5em; margin-top: 12px; color: var(--erreur); font-weight: 700; }
+  .porte button { width: 100%; min-height: 52px; margin-top: 12px; font: inherit; font-weight: 700; color: var(--papier); background: var(--encre); border: 0; border-radius: 6px; cursor: pointer; }
+  .porte button:disabled { opacity: .6; cursor: default; }
+</style>
+</head>
+<body>
+<header class="entete page">Sûr de ton vote ?</header>
+<main class="page" id="porte"></main>
+<noscript><p class="page">Cette appli a besoin de JavaScript pour s'ouvrir.</p></noscript>
+<script>
+(function () {
+  'use strict';
+  // Le contenu de l'appli est chiffré dans coffre.bin (AES-GCM). La clé vient du code d'accès (PBKDF2)
+  // et reste sur l'appareil. Format de coffre.bin : 16 octets de sel, 12 octets d'IV, puis le contenu.
+  var MEMO = 'affinites2027-acces', TOURS = 600000;
+  var porte = document.getElementById('porte'), coffre;
+
+  function lire() { try { return localStorage.getItem(MEMO); } catch (e) { return null; } }
+  function noter(v) { try { if (v) localStorage.setItem(MEMO, v); else localStorage.removeItem(MEMO); } catch (e) { /* stockage indisponible */ } }
+  function versTexte(o) { return btoa(String.fromCharCode.apply(null, new Uint8Array(o))); }
+  function versOctets(t) { return Uint8Array.from(atob(t), function (c) { return c.charCodeAt(0); }); }
+  // Majuscules, accents, espaces et tirets ne comptent pas
+  function normaliser(t) { return t.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+
+  function cleDepuisCode(code) {
+    return crypto.subtle.importKey('raw', new TextEncoder().encode(normaliser(code)), 'PBKDF2', false, ['deriveBits']).then(function (k) {
+      return crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: coffre.slice(0, 16), iterations: TOURS }, k, 256);
+    });
+  }
+  function dechiffrer(octets) {
+    return crypto.subtle.importKey('raw', octets, 'AES-GCM', false, ['decrypt']).then(function (k) {
+      return crypto.subtle.decrypt({ name: 'AES-GCM', iv: coffre.slice(16, 28) }, k, coffre.slice(28));
+    }).then(function (clair) { return JSON.parse(new TextDecoder().decode(clair)); });
+  }
+  function entrer(appli) {
+    window.AFFINITES_DATA = appli.donnees;
+    document.querySelector('style').textContent = appli.style;
+    document.body.innerHTML = appli.corps;
+    window.scrollTo(0, 0);
+    var s = document.createElement('script');
+    s.textContent = appli.script;
+    document.body.appendChild(s);
+  }
+
+  function afficherPorte(message) {
+    porte.innerHTML = '<form class="porte" novalidate><h1>Il faut un code pour entrer</h1>' +
+      '<p>Cette appli est réservée à la famille et aux amis. Le code est donné avec le lien.</p>' +
+      '<label for="code">Code d\'accès</label>' +
+      '<input id="code" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-describedby="aide message">' +
+      '<p class="aide" id="aide">Quatre mots. Les majuscules, les accents et les espaces ne comptent pas. Tu ne le tapes qu\'une fois sur cet appareil.</p>' +
+      '<p class="message" id="message" role="alert"></p><button type="submit">Entrer</button></form>';
+    var form = porte.querySelector('form'), champ = form.querySelector('input'), bouton = form.querySelector('button'), msg = form.querySelector('.message');
+    msg.textContent = message || '';
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (!normaliser(champ.value)) { msg.textContent = 'Écris le code pour entrer.'; champ.focus(); return; }
+      msg.textContent = ''; bouton.disabled = true; bouton.textContent = 'Ouverture…';
+      var cle;
+      cleDepuisCode(champ.value).then(function (o) { cle = o; return dechiffrer(o); }).then(function (appli) {
+        noter(versTexte(cle)); entrer(appli);
+      }, function () {
+        bouton.disabled = false; bouton.textContent = 'Entrer';
+        msg.textContent = 'Ce code ne marche pas. Vérifie les quatre mots.';
+        champ.focus(); champ.select();
+      });
+    });
+  }
+  function erreur(texte) {
+    porte.innerHTML = '<div class="porte"><h1>L\'appli n\'a pas pu s\'ouvrir</h1><p></p><button type="button">Recharger la page</button></div>';
+    porte.querySelector('p').textContent = texte;
+    porte.querySelector('button').addEventListener('click', function () { location.reload(); });
+  }
+
+  if (!window.crypto || !crypto.subtle) { erreur('Ce navigateur est trop ancien. Mets-le à jour, ou essaie avec un autre.'); return; }
+  fetch('coffre.bin', { cache: 'no-cache' }).then(function (r) {
+    if (!r.ok) throw new Error('coffre');
+    return r.arrayBuffer();
+  }).then(function (b) {
+    coffre = b;
+    var memo = lire();
+    if (!memo) { afficherPorte(); return; }
+    var octets; try { octets = versOctets(memo); } catch (e) { octets = new Uint8Array(32); }
+    return dechiffrer(octets).then(entrer, function () { noter(null); afficherPorte('Le code a changé. Demande le nouveau.'); });
+  }).catch(function () { erreur('Vérifie ta connexion internet, puis recharge la page.'); });
+})();
+</script>
+</body>
+</html>
