@@ -24,22 +24,19 @@
   html { -webkit-text-size-adjust: 100%; }
   body { margin: 0; min-height: 100vh; background: var(--fond); color: var(--encre); font-family: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 1.0625rem; line-height: 1.5; }
   .page { width: 100%; max-width: 40rem; margin: 0 auto; padding: 0 16px; }
-  .entete { padding-top: 18px; padding-bottom: 10px; font-weight: 700; display: flex; align-items: center; gap: 9px; }
-  .entete::before { content: ""; width: 20px; height: 15px; border: 1.5px solid var(--encre); border-radius: 3px; background: linear-gradient(90deg, #FF8A73 0 33.3%, #FFC94D 33.3% 66.6%, #5CB8FF 66.6%); }
   :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
-  .porte { max-width: 26rem; margin: 14vh auto 48px; }
+  .porte { max-width: 22rem; margin: 30vh auto 48px; }
   .porte h1 { font-size: clamp(1.9rem, 7vw, 2.4rem); line-height: 1.1; margin: 0 0 12px; letter-spacing: -.01em; }
   .porte p { margin: 0; }
-  .porte label { display: block; margin: 28px 0 6px; font-weight: 700; }
+  .porte label { display: block; margin: 0 0 8px; font-weight: 700; text-align: center; }
   .porte input { width: 100%; min-height: 52px; padding: 0 14px; font: inherit; font-size: 1.125rem; color: var(--encre); background: var(--papier); border: 1.5px solid var(--encre); border-radius: 6px; }
-  .porte .aide { margin-top: 8px; color: var(--encre-douce); font-size: .9375rem; }
-  .porte .message { min-height: 1.5em; margin-top: 12px; color: var(--erreur); font-weight: 700; }
+  .porte .message { color: var(--erreur); font-weight: 700; text-align: center; }
+  .porte .message:not(:empty) { margin-top: 12px; }
   .porte button { width: 100%; min-height: 52px; margin-top: 12px; font: inherit; font-weight: 700; color: var(--papier); background: var(--encre); border: 0; border-radius: 6px; cursor: pointer; }
   .porte button:disabled { opacity: .6; cursor: default; }
 </style>
 </head>
 <body>
-<header class="entete page">Sûr de ton vote ?</header>
 <main class="page" id="porte"></main>
 <noscript><p class="page">Cette appli a besoin de JavaScript pour s'ouvrir.</p></noscript>
 <script>
@@ -78,11 +75,8 @@
   }
 
   function afficherPorte(message) {
-    porte.innerHTML = '<form class="porte" novalidate><h1>Il faut un code pour entrer</h1>' +
-      '<p>Cette appli est réservée à la famille et aux amis. Le code est donné avec le lien.</p>' +
-      '<label for="code">Code d\'accès</label>' +
-      '<input id="code" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-describedby="aide message">' +
-      '<p class="aide" id="aide">Quatre mots. Les majuscules, les accents et les espaces ne comptent pas. Tu ne le tapes qu\'une fois sur cet appareil.</p>' +
+    porte.innerHTML = '<form class="porte" novalidate><label for="code">Code d\'accès</label>' +
+      '<input id="code" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-describedby="message">' +
       '<p class="message" id="message" role="alert"></p><button type="submit">Entrer</button></form>';
     var form = porte.querySelector('form'), champ = form.querySelector('input'), bouton = form.querySelector('button'), msg = form.querySelector('.message');
     msg.textContent = message || '';
@@ -95,7 +89,7 @@
         noter(versTexte(cle)); entrer(appli);
       }, function () {
         bouton.disabled = false; bouton.textContent = 'Entrer';
-        msg.textContent = 'Ce code ne marche pas. Vérifie les quatre mots.';
+        msg.textContent = 'Ce code ne marche pas.';
         champ.focus(); champ.select();
       });
     });
